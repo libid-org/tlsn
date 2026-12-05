@@ -6,6 +6,7 @@ use mpz_garble_core::Delta;
 use mpz_ot::{
     chou_orlandi as co, ferret, kos,
     rcot::shared::{SharedRCOTReceiver, SharedRCOTSender},
+    softspoken,
 };
 use std::sync::Arc;
 use tlsn_core::config::tls_commit::{mpc::MpcTlsConfig, proxy::ProxyTlsConfig};
@@ -15,7 +16,7 @@ use tracing::debug;
 
 use crate::{
     Error,
-    deps::{build_mpc_tls_config, translate_keys},
+    deps::{SOFTSPOKEN_K, build_mpc_tls_config, translate_keys},
     proxy::ProxyVerifier,
 };
 
@@ -33,7 +34,7 @@ cfg_select! {
             DerandCOTReceiver<SharedRCOTReceiver<kos::Receiver<co::Sender>, bool, Block>>,
         >;
         pub(crate) type VerifierZk =
-            Verifier<SharedRCOTSender<ferret::Sender<kos::Sender<co::Receiver>>, Block>>;
+            Verifier<SharedRCOTSender<ferret::Sender<softspoken::Sender<co::Receiver>>, Block>>;
     }
 }
 
@@ -57,8 +58,11 @@ impl VerifierMpcDeps {
         let delta = Delta::random(&mut rng);
         let base_ot_send = co::Sender::default();
         let base_ot_recv = co::Receiver::default();
-        let rcot_send = kos::Sender::new(
-            kos::SenderConfig::default(),
+        let rcot_send = softspoken::Sender::new(
+            softspoken::SenderConfig::builder()
+                .k(SOFTSPOKEN_K)
+                .build()
+                .unwrap(),
             delta.into_inner(),
             base_ot_recv,
         );
@@ -143,8 +147,8 @@ impl VerifierProxyDeps {
                 let delta = Delta::random(&mut rng);
 
                 let base_ot_recv = co::Receiver::default();
-                let rcot_send = kos::Sender::new(
-                    kos::SenderConfig::default(),
+                let rcot_send = softspoken::Sender::new(
+                    softspoken::SenderConfig::builder().k(SOFTSPOKEN_K).build().unwrap(),
                     delta.into_inner(),
                     base_ot_recv,
                 );
