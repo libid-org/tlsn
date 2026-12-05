@@ -5,6 +5,7 @@ use mpz_garble_core::Delta;
 use mpz_ot::{
     chou_orlandi as co, ferret, kos,
     rcot::shared::{SharedRCOTReceiver, SharedRCOTSender},
+    softspoken,
 };
 use std::sync::Arc;
 use tlsn_core::config::tls_commit::{mpc::MpcTlsConfig, proxy::ProxyTlsConfig};
@@ -14,7 +15,7 @@ use tracing::debug;
 
 use crate::{
     Error,
-    deps::{build_mpc_tls_config, translate_keys},
+    deps::{SOFTSPOKEN_K, build_mpc_tls_config, translate_keys},
     proxy::ProxyProver,
 };
 
@@ -31,8 +32,9 @@ cfg_select! {
 
         pub(crate) type ProverMpc =
             Garbler<DerandCOTSender<SharedRCOTSender<kos::Sender<co::Receiver>, Block>>>;
-        pub(crate) type ProverZk =
-            Prover<SharedRCOTReceiver<ferret::Receiver<kos::Receiver<co::Sender>>, bool, Block>>;
+        pub(crate) type ProverZk = Prover<
+            SharedRCOTReceiver<ferret::Receiver<softspoken::Receiver<co::Sender>>, bool, Block>,
+        >;
     }
 }
 
@@ -61,7 +63,13 @@ impl ProverMpcDeps {
             delta.into_inner(),
             base_ot_recv,
         );
-        let rcot_recv = kos::Receiver::new(kos::ReceiverConfig::default(), base_ot_send);
+        let rcot_recv = softspoken::Receiver::new(
+            softspoken::ReceiverConfig::builder()
+                .k(SOFTSPOKEN_K)
+                .build()
+                .unwrap(),
+            base_ot_send,
+        );
         let rcot_recv = ferret::Receiver::new(
             ferret::FerretConfig::default(),
             Block::random(&mut rng),
@@ -142,7 +150,10 @@ impl ProverProxyDeps {
                 let mut rng = rand::rng();
 
                 let base_ot_send = co::Sender::default();
-                let rcot_recv = kos::Receiver::new(kos::ReceiverConfig::default(), base_ot_send);
+                let rcot_recv = softspoken::Receiver::new(
+                    softspoken::ReceiverConfig::builder().k(SOFTSPOKEN_K).build().unwrap(),
+                    base_ot_send,
+                );
                 let rcot_recv = ferret::Receiver::new(
                     ferret::FerretConfig::default(),
                     Block::random(&mut rng),

@@ -100,3 +100,8 @@ fn translate_keys<Mpc, Zk>(keys: &mut SessionKeys, vm: &Deap<Mpc, Zk>) {
         .translate(keys.server_write_mac_key)
         .expect("VM memory should be consistent");
 }
+
+/// SoftSpoken field size for the Ferret bootstrap: the prover uploads 128/k
+/// bits per base COT (KOS: 128), so k = 8 cuts the fixed setup upload from
+/// ~1.19 MB to ~0.15 MB.
+pub(crate) const SOFTSPOKEN_K: usize = 8;
